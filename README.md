@@ -1,10 +1,10 @@
 # Aeterna Noctis Ultrawide Fix
 
-[![Download](https://img.shields.io/github/v/release/Kejczo/aeterna-noctis-ultrawide-fix?label=download&style=flat-square)](https://github.com/Kejczo/aeterna-noctis-ultrawide-fix/releases/latest) [![Downloads](https://img.shields.io/github/downloads/Kejczo/aeterna-noctis-ultrawide-fix/total?style=flat-square)](https://github.com/Kejczo/aeterna-noctis-ultrawide-fix/releases)
+[![Download](https://img.shields.io/github/v/release/metankus/aeterna-noctis-ultrawide-fix?label=download&style=flat-square)](https://github.com/metankus/aeterna-noctis-ultrawide-fix/releases/latest) [![Downloads](https://img.shields.io/github/downloads/metankus/aeterna-noctis-ultrawide-fix/total?style=flat-square)](https://github.com/metankus/aeterna-noctis-ultrawide-fix/releases)
 
 An **ultrawide / widescreen fix for Aeterna Noctis** on PC. The game forces a 16:9 picture with black bars on wide screens; this mod removes them and fills 21:9 screens (3440x1440, 2560x1080) without stretching: the camera shows more of the world (Hor+), the HUD position is configurable and menus stay in the centered 16:9 area. It loads by itself through a small version.dll, BepInEx is not needed.
 
-**[Download the latest version](https://github.com/Kejczo/aeterna-noctis-ultrawide-fix/releases/latest)** (the `.zip` under Assets) and extract it into the game folder. Details below.
+**[Download the latest version](https://github.com/metankus/aeterna-noctis-ultrawide-fix/releases/latest)** (the `.zip` under Assets) and extract it into the game folder. Details below.
 
 ![Aeterna Noctis Ultrawide Fix at 3440x1440](images/screenshot.png)
 
@@ -143,4 +143,4 @@ build\AeternaNoctisUltrawide.dll.
 
 ## More mods
 
-Other ultrawide fixes and mods: [Kejczo/Mods](https://github.com/Kejczo/Mods).
+Other ultrawide fixes and mods: [metankus/Mods](https://github.com/metankus/Mods).
