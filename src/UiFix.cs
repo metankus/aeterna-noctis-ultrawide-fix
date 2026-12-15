@@ -20,6 +20,7 @@ namespace UltrawideFix
 
         sealed class State
         {
+            public RectTransform rt;           // to drop the entry once the object is destroyed
             public Vector2 origMin, origMax;   // anchors the game set
             public Vector2 setMin, setMax;     // anchors we set last
             public Vector3 origScale, setScale;
@@ -48,6 +49,20 @@ namespace UltrawideFix
         // After a scene load or a resolution change new canvases show up quickly: scan often for a while.
         public void RequestPass() { nextScan = 0; burstUntil = Time.frameCount + 300; }
 
+        // Entries of destroyed objects (scene UI after room changes) are dropped. Never clear the
+        // whole table: a live element we already moved would take its moved anchors as the game's
+        // own and be moved a second time (before 1.1.0 that could happen after ~20000 elements).
+        int nextPrune = 4000;
+        readonly List<int> deadIds = new List<int>();
+        void PruneStates()
+        {
+            deadIds.Clear();
+            foreach (var kv in states) if (kv.Value.rt == null) deadIds.Add(kv.Key);
+            for (int i = 0; i < deadIds.Count; i++) states.Remove(deadIds[i]);
+            nextPrune = Mathf.Max(4000, states.Count * 2);
+            if (Audit != null) Log.Info("ui states pruned: " + deadIds.Count + " removed, " + states.Count + " kept");
+        }
+
         // Every frame the active part of the UI is laid out (animators move things every frame).
         // The canvas scan runs every few frames and then also lays out the inactive parts, so menus
         // are already in place when the game switches them on.
@@ -60,7 +75,7 @@ namespace UltrawideFix
                 if (Audit != null) Audit.Begin(1);
                 nextScan = Time.frameCount + (Time.frameCount < burstUntil ? 5 : 15);
                 ScanCanvases(wide);
-                if (states.Count > 20000) states.Clear();
+                if (states.Count > nextPrune) PruneStates();
                 fullPass = true;
                 if (Audit != null) Audit.End(1);
             }
@@ -274,12 +289,14 @@ namespace UltrawideFix
             int id = c.GetInstanceID();
             if (!states.TryGetValue(id, out s))
             {
-                s = new State { origMin = c.anchorMin, origMax = c.anchorMax, setMin = c.anchorMin, setMax = c.anchorMax,
+                s = new State { rt = c, origMin = c.anchorMin, origMax = c.anchorMax, setMin = c.anchorMin, setMax = c.anchorMax,
                                 origScale = c.localScale, setScale = c.localScale, raw = c.GetComponent<RawImage>() };
                 string name = c.name;
-                if (name == "HUD" && c.GetComponent<KingMaskHUD>() != null) s.kind = KindHud;
+                // Game classes by name (GameTypes): if an update removes one, that HUD simply stays
+                // in the centred 16:9 area like the rest of the UI.
+                if (name == "HUD" && Has(c, GameTypes.KingMaskHUD)) s.kind = KindHud;
                 else if (name == "LastHeartEffects") s.kind = KindFullscreenFx;
-                else if (c.GetComponent<KingCopyBossHUD>() != null)
+                else if (Has(c, GameTypes.KingCopyBossHUD))
                 {
                     s.kind = KindBossHud;
                     Log.Info("boss hud " + UltrawideBehaviour.PathOf(c));
@@ -308,6 +325,8 @@ namespace UltrawideFix
             if ((c.localScale - scale).sqrMagnitude > 1e-8f) c.localScale = scale;
             s.setMin = min; s.setMax = max; s.setScale = scale;
         }
+
+        static bool Has(Component c, Type t) { return t != null && c.GetComponent(t) != null; }
 
         static bool Approx(Vector2 a, Vector2 b) { return Mathf.Abs(a.x - b.x) < 1e-5f && Mathf.Abs(a.y - b.y) < 1e-5f; }
     }

@@ -206,7 +206,10 @@ BOOL WINAPI DllMain(HINSTANCE inst, DWORD reason, LPVOID) {
     wchar_t ini[MAX_PATH];
     swprintf(ini, MAX_PATH, L"%s\\ultrawide.ini", g_dir);
     g_log = GetPrivateProfileIntW(L"Debug", L"Log", 1, ini) != 0;
-    if (GetPrivateProfileIntW(L"Ultrawide", L"Enabled", 1, ini) == 0) return TRUE;
+    // Enabled=0: nothing is loaded - unless Debug=1, then the managed part runs only its test
+    // commands (vanilla A/B shots with the same command script; 1.1.0 needed this, 1.0.x skipped here)
+    if (GetPrivateProfileIntW(L"Ultrawide", L"Enabled", 1, ini) == 0
+        && GetPrivateProfileIntW(L"Debug", L"Debug", 0, ini) == 0) return TRUE;
 
     // Only the game process (version.dll is also loaded by the crash handler).
     wchar_t exe[MAX_PATH];

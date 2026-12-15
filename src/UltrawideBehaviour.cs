@@ -13,6 +13,7 @@ namespace UltrawideFix
         Config cfg;
         UiFix ui;
         Audit audit;
+        RoomEdges edges;
         Camera[] cams = new Camera[16];
         readonly HashSet<int> loggedCams = new HashSet<int>();
         int lastW, lastH;
@@ -36,9 +37,12 @@ namespace UltrawideFix
             cfg = Entry.Cfg;
             ui = new UiFix(cfg);
             if (cfg.Debug) { audit = new Audit(); ui.Audit = audit; }
+            edges = new RoomEdges();   // keeps the wide view inside the room at any zoom
             SceneManager.sceneLoaded += OnSceneLoaded;
-            pc2dCalc = typeof(Com.LuisPedroFonseca.ProCamera2D.ProCamera2D).GetMethod("CalculateScreenSize",
-                BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
+            if (GameTypes.ProCamera2D != null)
+                pc2dCalc = GameTypes.ProCamera2D.GetMethod("CalculateScreenSize",
+                    BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic, null, Type.EmptyTypes, null);
+            if (GameTypes.ProCamera2D != null && pc2dCalc == null) Log.Info("ProCamera2D.CalculateScreenSize not found (camera size refresh off)");
             Log.Info("display " + Display.main.systemWidth + "x" + Display.main.systemHeight + ", screen "
                      + Screen.width + "x" + Screen.height + " " + Screen.fullScreenMode);
         }
@@ -49,7 +53,12 @@ namespace UltrawideFix
             try
             {
                 // Runs after Awake and before Start: ScrFixedAspectRatio.Start would narrow the camera.
-                foreach (var f in FindObjectsOfType<ScrFixedAspectRatio>(true)) f.enabled = false;
+                if (GameTypes.ScrFixedAspectRatio != null)
+                    foreach (var o in FindObjectsOfType(GameTypes.ScrFixedAspectRatio, true))
+                    {
+                        var b = o as Behaviour;
+                        if (b != null) b.enabled = false;
+                    }
                 nextCameraScan = 0; cameraBurstUntil = Time.frameCount + 600;
                 ui.RequestPass();
                 if (audit != null) audit.OnSceneLoaded();
@@ -64,11 +73,19 @@ namespace UltrawideFix
             try { Log.Info("dump: " + Dump.Write(tag)); } catch (Exception e) { Log.Error("dump", e); }
         }
 
+        // Each part runs on its own: an exception in one (e.g. after a game update) doesn't stop the
+        // others, and a part that keeps failing is switched off (Feature).
+        readonly Feature fResolution = new Feature("resolution"), fViewport = new Feature("game viewport"),
+                         fCameras = new Feature("cameras"), fUi = new Feature("ui");
+
         void Update()
         {
+            if (!fResolution.Off)
+            {
+                try { fResolution.Test(); FixResolution(); fResolution.Ok(); } catch (Exception e) { fResolution.Fail(e); }
+            }
             try
             {
-                FixResolution();
                 if (Screen.width != lastW || Screen.height != lastH)
                 {
                     Log.Info("screen size " + Screen.width + "x" + Screen.height + " " + Screen.fullScreenMode);
@@ -76,23 +93,44 @@ namespace UltrawideFix
                     nextCameraScan = 0; cameraBurstUntil = Time.frameCount + 600;
                     ui.RequestPass();
                 }
-                FixGameViewport();
                 if (Entry.ReloadIfChanged()) ui.RequestPass();
-                if (audit != null) audit.Update();
-                if (cfg.Debug && Input.GetKeyDown(KeyCode.F10))
-                    Log.Info("dump: " + Dump.Write("key"));
             }
             catch (Exception e) { Log.Error("Update", e); }
+            RunViewport();
+            if (cfg.Debug)
+            {
+                try
+                {
+                    if (audit != null) audit.Update();
+                    if (Input.GetKeyDown(KeyCode.F10)) Log.Info("dump: " + Dump.Write("key"));
+                    DebugTools.Update();
+                }
+                catch (Exception e) { Log.Error("debug", e); }
+            }
         }
 
         void LateUpdate()
         {
             if (audit != null) audit.BeginTiming();
             if (audit != null) audit.Begin(3);
-            try { FixGameViewport(); FixCameras(); } catch (Exception e) { Log.Error("cameras", e); }
+            RunViewport();
+            if (!fCameras.Off)
+            {
+                try { fCameras.Test(); FixCameras(); fCameras.Ok(); } catch (Exception e) { fCameras.Fail(e); }
+            }
             if (audit != null) audit.End(3);
-            try { ui.Tick(); } catch (Exception e) { Log.Error("ui", e); }
+            try { edges.LateTick(); } catch (Exception e) { Log.Error("edges canvas", e); }
+            if (!fUi.Off)
+            {
+                try { fUi.Test(); ui.Tick(); fUi.Ok(); } catch (Exception e) { fUi.Fail(e); }
+            }
             if (audit != null) { audit.EndTiming(); audit.LateTick(); }
+        }
+
+        void RunViewport()
+        {
+            if (fViewport.Off) return;
+            try { fViewport.Test(); FixGameViewport(); fViewport.Ok(); } catch (Exception e) { fViewport.Fail(e); }
         }
 
         // In fullscreen the game only offers 16:9 resolutions (and stores one of them). Keep the
@@ -134,11 +172,11 @@ namespace UltrawideFix
             if (!vpResolved)
             {
                 vpResolved = true;
-                var t = typeof(ScrFixedAspectRatio).Assembly.GetType("ViewportAspectRatio");
+                var t = GameTypes.ViewportAspectRatio;
                 var p = t == null ? null : t.GetProperty("ViewportRect", BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic);
                 var g = p == null ? null : p.GetGetMethod(true);
                 var s = p == null ? null : p.GetSetMethod(true);
-                if (g != null && s != null)
+                if (g != null && s != null && p.PropertyType == typeof(Rect))
                 {
                     vpGet = (Func<Rect>)Delegate.CreateDelegate(typeof(Func<Rect>), g);
                     vpSet = (Action<Rect>)Delegate.CreateDelegate(typeof(Action<Rect>), s);
@@ -208,13 +246,17 @@ namespace UltrawideFix
             float w169 = Aspect169 / ScreenAspect;
             bool pillar = Mathf.Abs(r.height - 1f) < 0.002f && Mathf.Abs(r.y) < 0.002f
                           && Mathf.Abs(r.width - w169) < 0.004f && Mathf.Abs(r.x - (1f - r.width) * 0.5f) < 0.004f;
-            if (!pillar && c.targetTexture == null && c.GetComponent<ScrFixedAspectRatio>() != null) pillar = r.width < 1f;
+            if (!pillar && c.targetTexture == null && GameTypes.ScrFixedAspectRatio != null
+                && c.GetComponent(GameTypes.ScrFixedAspectRatio) != null) pillar = r.width < 1f;
             if (!pillar) return;
             c.rect = new Rect(0f, 0f, 1f, 1f);
             if (loggedCams.Add(c.GetInstanceID()))
                 Log.Info("camera " + PathOf(c.transform) + ": viewport " + r + " -> full screen");
-            var pc = c.GetComponent<Com.LuisPedroFonseca.ProCamera2D.ProCamera2D>();
-            if (pc != null && pc2dCalc != null) pc2dCalc.Invoke(pc, null);
+            if (pc2dCalc != null)
+            {
+                var pc = c.GetComponent(GameTypes.ProCamera2D);
+                if (pc != null) pc2dCalc.Invoke(pc, null);
+            }
         }
     }
 }

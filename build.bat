@@ -20,6 +20,7 @@ cl /nologo /std:c++17 /O2 /MT /EHsc /W3 /GS- /D_CRT_SECURE_NO_WARNINGS /DWIN32_L
    -r:"%M%\UnityEngine.CoreModule.dll" -r:"%M%\UnityEngine.UI.dll" -r:"%M%\UnityEngine.UIModule.dll" ^
    -r:"%M%\UnityEngine.IMGUIModule.dll" -r:"%M%\UnityEngine.InputLegacyModule.dll" ^
    -r:"%M%\UnityEngine.TextRenderingModule.dll" -r:"%M%\UnityEngine.VideoModule.dll" -r:"%M%\Unity.TextMeshPro.dll" ^
+   -r:"%M%\UnityEngine.ScreenCaptureModule.dll" ^
    -r:"%M%\Unity.RenderPipelines.Universal.Runtime.dll" -r:"%M%\Unity.RenderPipelines.Core.Runtime.dll" ^
    -r:"%M%\Assembly-CSharp.dll" -r:"%M%\Assembly-CSharp-firstpass.dll" ^
    src\*.cs || exit /b 1

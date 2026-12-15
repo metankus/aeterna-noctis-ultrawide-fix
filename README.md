@@ -15,9 +15,10 @@ An **ultrawide / widescreen fix for Aeterna Noctis** on PC. The game forces a 16
   the left and right, nothing is stretched.
 - Light and darkness effects (volumetric lights, occlusion) cover the full
   width.
-- Gameplay HUD: moved to the screen edges by default (health, skills, potions
-  and currency on the left, zone and quest texts on the right). Can be set to
-  "between" or "center" - see CONFIGURATION.
+- Gameplay HUD: moved outwards, halfway between the screen edges and the 16:9
+  area by default (health, skills, potions and currency on the left, zone and
+  quest texts on the right). Can be set to "edges" or "center" - see
+  CONFIGURATION.
 - Menus (pause, map, quests, abilities, gems, options, save slots), dialogs and
   interaction prompts stay in the centered 16:9 area at their original size,
   like in the original game.
@@ -25,6 +26,16 @@ An **ultrawide / widescreen fix for Aeterna Noctis** on PC. The game forces a 16
 - The title screen artwork is 16:9, so the title screen keeps dark sides.
 - Cutscene videos keep their 16:9 shape (bars at the sides) instead of being
   stretched.
+- Room edges: the wider view never shows what lies outside a room (sky,
+  outer walls, unpainted areas). Wherever the camera would see past the room's
+  edge - in rooms narrower than your screen, or when the game zooms the camera
+  out (for example when you get up from a throne) - that part of the screen
+  is black. In one-screen rooms and many boss arenas this looks like the
+  original 16:9 picture with dark sides.
+- The vertical view is never smaller than in the original game: rooms and
+  arenas narrower than the wide view are no longer zoomed in to fill the
+  width (players forcing 21:9 lost sight of the ceiling spikes in the
+  Garibaldi arena).
 
 The mod only does something when the game runs wider than 16:9. On a 16:9 or
 16:10 screen it does nothing. It costs about 0.1 ms per frame.
@@ -53,8 +64,9 @@ Resolutions higher than the monitor are reduced to the monitor's resolution; low
 ```
 [Ultrawide]
 Enabled=1        1 = mod on, 0 = mod off
-Hud=edges        edges   = HUD at the screen edges
-                 between = halfway between the edges and the center
+Hud=between      between = halfway between the screen edges and the centered
+                           16:9 area (default)
+                 edges   = HUD at the screen edges
                  center  = HUD in the centered 16:9 area (original position)
 HudAspect=0      Width of the area the HUD spreads over with Hud=edges, as an
                  aspect ratio, e.g. 21:9, 2.0 or 16:10. 0 = the whole screen.
@@ -110,6 +122,28 @@ Please report it with a screenshot, your monitor resolution, the in-game
 resolution and the ultrawide_log.txt file from the game folder.
 
 ## Changes
+
+### 1.1.0
+
+- Fixed: after some zoom-outs (e.g. getting up from a throne in the Light
+  Tower) the camera showed the area outside the room: sky, mountains and
+  the building's outer wall. Everything past a room's edge is now black, at
+  any zoom.
+- Rooms and boss arenas narrower than the wide view keep the original
+  vertical view (they used to be zoomed in to fill the screen width, so you
+  saw less above and below); the sides outside the room are black.
+- The HUD is now placed "between" by default: halfway between the screen
+  edges and the centered 16:9 area. An existing ultrawide.ini keeps its Hud
+  setting; Hud=edges still works.
+- Better protection against future game updates: if an update renames or
+  removes a game class the mod uses, only the part that needs it stops (noted
+  in ultrawide_log.txt) and the rest keeps working. A part that keeps failing
+  is switched off after 30 seconds instead of retrying every frame.
+- An error that repeats is written to ultrawide_log.txt at most once a
+  minute, so the log can no longer grow quickly.
+- Fixed: in very long sessions the HUD or menu elements could be moved a
+  second time and end up in the wrong place (the mod reset its list of
+  moved elements after about 20000 of them).
 
 ### 1.0.1
 

@@ -5,6 +5,7 @@ using System.Text;
 using Com.LuisPedroFonseca.ProCamera2D;
 using UnityEngine;
 using UnityEngine.Rendering;
+using UnityEngine.SceneManagement;
 using UnityEngine.UI;
 
 namespace UltrawideFix
@@ -95,7 +96,9 @@ namespace UltrawideFix
         {
             seenBounds.Clear();
             lastBounds = "";
+            lastViewH = 0f;
         }
+        float lastViewH;
 
         public void LateTick()
         {
@@ -112,9 +115,24 @@ namespace UltrawideFix
             if (pc == null) return;
             var cam = pc.GameCamera;
             if (cam == null || !cam.isActiveAndEnabled) return;
-            Vector2 view = pc.ScreenSizeInWorldCoordinates;
+            // the REAL view (camera z / field of view): ProCamera2D's ScreenSizeInWorldCoordinates misses the
+            // game's MMCameraZoom (fov) and CameraValuesZone (z) zooms - which is how the 2026-12-09 zoom-out
+            // escaped the 1.1.0 audit
+            Vector2 view = RoomEdges.ViewH > 0f ? new Vector2(RoomEdges.ViewW, RoomEdges.ViewH) : pc.ScreenSizeInWorldCoordinates;
             float aspect = cam.aspect;
             var cp = cam.transform.position;
+
+            // zoom changes during play (events, triggers, fights): the 1.0.x audit only looked when the
+            // boundaries changed, so a zoom-out inside one room was missed (user report 2026-12-09)
+            if (lastViewH <= 0f || Mathf.Abs(view.y - lastViewH) > lastViewH * 0.02f)
+            {
+                if (lastViewH > 0f)
+                    Log.Info("audit zoom " + SceneManager.GetActiveScene().name + ": view " + F(view.x) + " x " + F(view.y)
+                             + " (was height " + F(lastViewH) + ", ProCamera2D " + F(pc.ScreenSizeInWorldCoordinates.y) + ") fov "
+                             + F(cam.fieldOfView) + " cam " + F(cp.x) + "," + F(cp.y) + "," + F(cp.z)
+                             + " edges cut " + RoomEdges.CutLeft + "/" + RoomEdges.CutRight + " px");
+                lastViewH = view.y;
+            }
 
             // camera boundaries
             var nb = pc.GetComponent<ProCamera2DNumericBoundaries>();
@@ -122,7 +140,8 @@ namespace UltrawideFix
             {
                 float bw = nb.RightBoundary - nb.LeftBoundary;
                 float w169 = view.y * 16f / 9f;
-                string key = F(nb.LeftBoundary) + ".." + F(nb.RightBoundary);
+                // the view is part of the key: a zoom inside the same boundaries is checked again
+                string key = F(nb.LeftBoundary) + ".." + F(nb.RightBoundary) + " view " + view.x.ToString("0", Inv);
                 if (key != lastBounds)
                 {
                     lastBounds = key;
