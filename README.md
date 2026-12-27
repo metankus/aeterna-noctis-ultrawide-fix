@@ -87,6 +87,11 @@ the HUD moves within about two seconds. The other settings need a restart.
 The ini file is optional; without it the values above are used. Comments in
 the file must be on their own lines (starting with ;), not after a value.
 
+## Known issues
+
+- The fade to black at the end of the credits may leave the left and right
+  sides visible. Found in the game files, not checked in-game.
+
 ## Uninstall
 
 Delete version.dll, AeternaNoctisUltrawide.dll, ultrawide.ini and
